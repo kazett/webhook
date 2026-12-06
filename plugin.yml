@@ -4,3 +4,15 @@ main: id.kazet.webhooks.Webhooks
 api-version: '1.21'
 author: Kazet
 description: Kirim chat, death, dan join/leave Minecraft ke Discord lewat webhook
+
+commands:
+  webhook:
+    description: Perintah admin Webhooks
+    usage: /webhook reload
+    permission: webhooks.admin
+    aliases: [webhooks]
+
+permissions:
+  webhooks.admin:
+    description: Boleh pakai /webhook reload
+    default: op

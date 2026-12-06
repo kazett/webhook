@@ -2,6 +2,8 @@ package id.kazet.webhooks;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -32,18 +34,14 @@ public class Webhooks extends JavaPlugin implements Listener {
     }
 
     private final HttpClient http = HttpClient.newHttpClient();
-    private final List<Hook> hooks = new ArrayList<>();
-    private Hook chatHook, deathHook, joinLeaveHook;
-    private String serverName;
+    private volatile List<Hook> hooks = List.of();
+    private volatile Hook chatHook, deathHook, joinLeaveHook;
+    private volatile String serverName = "Server";
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        serverName = getConfig().getString("server-name", "Server");
-
-        chatHook = makeHook("chatlog-webhook", "chatlog");
-        deathHook = makeHook("deathlog-webhook", "deathlog");
-        joinLeaveHook = makeHook("joinleave-webhook", "join/leave log");
+        loadSettings();
 
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getScheduler().runTaskTimerAsynchronously(this, this::flushAll, 20L, 20L);
@@ -66,15 +64,76 @@ public class Webhooks extends JavaPlugin implements Listener {
         }
     }
 
-    private Hook makeHook(String key, String label) {
+    // ===== Config / reload =====
+
+    /** Baca ulang config.yml dan bangun ulang 3 webhook. Antrian dipertahankan kalau URL sama. */
+    private void loadSettings() {
+        reloadConfig();
+        serverName = getConfig().getString("server-name", "Server");
+
+        List<Hook> old = hooks;
+        List<Hook> fresh = new ArrayList<>();
+        Hook chat = makeHook("chatlog-webhook", "chatlog", old, fresh);
+        Hook death = makeHook("deathlog-webhook", "deathlog", old, fresh);
+        Hook joinLeave = makeHook("joinleave-webhook", "join/leave log", old, fresh);
+
+        chatHook = chat;
+        deathHook = death;
+        joinLeaveHook = joinLeave;
+        hooks = fresh;
+    }
+
+    private Hook makeHook(String key, String label, List<Hook> old, List<Hook> fresh) {
         String url = getConfig().getString(key, "");
         if (url == null || url.isBlank() || url.contains("GANTI")) {
             getLogger().warning("Webhook " + label + " belum diisi (" + key + "), fitur ini nonaktif.");
             return null;
         }
-        Hook h = new Hook(url);
-        hooks.add(h);
-        return h;
+        url = url.trim();
+        for (Hook h : fresh) {
+            if (h.url.equals(url)) return h; // URL sama dipakai 2 fitur -> satu antrian
+        }
+        Hook found = null;
+        for (Hook h : old) {
+            if (h.url.equals(url)) {
+                found = h;
+                break;
+            }
+        }
+        Hook hook = found != null ? found : new Hook(url);
+        fresh.add(hook);
+        return hook;
+    }
+
+    private String status(String label, Hook h) {
+        return (h != null ? "§a✔ " : "§c✘ ") + "§7" + label;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
+        if (!sender.hasPermission("webhooks.admin")) {
+            sender.sendMessage("§cKamu tidak punya izin.");
+            return true;
+        }
+        if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
+            loadSettings();
+            sender.sendMessage("§a[Webhooks] Config di-reload.");
+            sender.sendMessage(status("chatlog", chatHook));
+            sender.sendMessage(status("deathlog", deathHook));
+            sender.sendMessage(status("join/leave log", joinLeaveHook));
+            return true;
+        }
+        sender.sendMessage("§eGunakan: /" + label + " reload");
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command cmd, String alias, String[] args) {
+        if (args.length == 1 && sender.hasPermission("webhooks.admin")
+                && "reload".startsWith(args[0].toLowerCase())) {
+            return List.of("reload");
+        }
+        return List.of();
     }
 
     // ===== Events =====
