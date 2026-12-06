@@ -1,0 +1,6 @@
+name: Webhooks
+version: 1.0.0
+main: id.kazet.webhooks.Webhooks
+api-version: '1.21'
+author: Kazet
+description: Kirim chat, death, dan join/leave Minecraft ke Discord lewat webhook

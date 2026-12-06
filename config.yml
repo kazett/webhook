@@ -1,0 +1,14 @@
+# Nama yang muncul untuk pesan sistem (death, join/leave, server online)
+server-name: "Server"
+
+# 3 webhook Discord terpisah. Kosongkan / biarkan GANTI... untuk mematikan fitur itu.
+# Jangan push URL webhook asli ke GitHub publik!
+
+# Chat pemain
+chatlog-webhook: "GANTI_DENGAN_URL_WEBHOOK_CHAT"
+
+# Pesan kematian pemain
+deathlog-webhook: "GANTI_DENGAN_URL_WEBHOOK_DEATH"
+
+# Join, keluar, dan server online/offline
+joinleave-webhook: "GANTI_DENGAN_URL_WEBHOOK_JOINLEAVE"
